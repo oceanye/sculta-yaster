@@ -1,5 +1,6 @@
 import '@kitware/vtk.js/Rendering/Profiles/Geometry';
 import vtkActor from '@kitware/vtk.js/Rendering/Core/Actor';
+import vtkCellPicker from '@kitware/vtk.js/Rendering/Core/CellPicker';
 import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction';
 import vtkFullScreenRenderWindow from '@kitware/vtk.js/Rendering/Misc/FullScreenRenderWindow';
 import vtkMapper from '@kitware/vtk.js/Rendering/Core/Mapper';
@@ -20,6 +21,7 @@ const dom = {
   association: document.getElementById('association-label'),
   tuple: document.getElementById('tuple-label'),
   ids: document.getElementById('id-label'),
+  picked: document.getElementById('picked-label'),
   history: document.getElementById('history'),
   historyLabel: document.getElementById('history-label'),
   vtk: document.getElementById('vtk-container'),
@@ -38,6 +40,7 @@ const state = {
   actor: null,
   mapper: null,
   lut: null,
+  picker: null,
   playTimer: null,
 };
 
@@ -221,6 +224,26 @@ function setupRenderer() {
   state.actor = vtkActor.newInstance();
   state.actor.setMapper(state.mapper);
   renderer.addActor(state.actor);
+  state.picker = vtkCellPicker.newInstance();
+  state.picker.setPickFromList(true);
+  state.picker.initializePickList();
+  state.picker.addPickList(state.actor);
+  dom.vtk.addEventListener('click', (event) => {
+    const bounds = dom.vtk.getBoundingClientRect();
+    const x = event.clientX - bounds.left;
+    const y = bounds.height - (event.clientY - bounds.top);
+    state.picker.pick([x, y, 0], renderer);
+    const cellId = state.picker.getCellId();
+    if (cellId < 0 || !state.dataset) {
+      dom.picked.textContent = 'no surface cell';
+      return;
+    }
+    const ids = state.dataset.getCellData().getArrayByName('ELEMENT_ID')
+      || state.dataset.getCellData().getArrayByName('native_id')
+      || state.dataset.getCellData().getArrayByName('ID');
+    const value = ids?.getTuple?.(cellId)?.[0];
+    dom.picked.textContent = value === undefined ? `surface cell ${cellId}` : `cell ${cellId} · native ${value}`;
+  });
   renderer.resetCamera();
   state.render.getRenderWindow().render();
 }

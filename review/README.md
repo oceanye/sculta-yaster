@@ -38,5 +38,6 @@ ASCII VTU unstructured cells, field selection, native time-step slider,
 play/pause, scalar range and probe-history summary. Binary VTK and appended or
 base64 VTU are rejected until their decoding path is added. The viewer extracts
 the boundary surface of solid cells for browser rendering. Native VTK/VTU files
-remain the source of truth. Clipping, section views, native-ID picking, result
-packet metadata and large-mesh performance tests are next acceptance gates.
+remain the source of truth. Boundary-face clicks report the preserved
+`ELEMENT_ID` or `native_id` when present. Clipping, section views, result packet
+metadata and large-mesh performance tests are next acceptance gates.
