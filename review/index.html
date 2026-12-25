@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sculta Yaster Review</title>
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1 id="title">Sculta Yaster Review</h1>
+      <p id="status">Waiting for a Yaster review manifest</p>
+    </div>
+    <div class="controls">
+      <label>Run <select id="run"></select></label>
+      <label>Field <select id="field"></select></label>
+      <label class="time-control">Time <input id="time" type="range" min="0" max="0" value="0" step="1" /></label>
+      <span id="time-label">—</span>
+      <button id="play" type="button">Play</button>
+    </div>
+  </header>
+  <main class="layout">
+    <section class="viewport-panel">
+      <div id="vtk-container" class="vtk-container"></div>
+      <div class="viewport-overlay">
+        <span id="frame-label">No frame</span>
+        <span id="range-label">—</span>
+      </div>
+    </section>
+    <aside class="side-panel">
+      <section class="card">
+        <h2>Frame inspection</h2>
+        <dl>
+          <div><dt>Source</dt><dd id="source-label">—</dd></div>
+          <div><dt>Association</dt><dd id="association-label">—</dd></div>
+          <div><dt>Tuple count</dt><dd id="tuple-label">—</dd></div>
+          <div><dt>Native IDs</dt><dd id="id-label">—</dd></div>
+        </dl>
+      </section>
+      <section class="card">
+        <h2>Probe history</h2>
+        <canvas id="history" width="640" height="240"></canvas>
+        <p id="history-label">No history attached</p>
+      </section>
+      <section class="card">
+        <h2>Review contract</h2>
+        <p id="contract-label">The viewer consumes Yaster Result/VTU files and preserves the supplied time axis and field names.</p>
+      </section>
+    </aside>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
