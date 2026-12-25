@@ -117,12 +117,63 @@ function parseLegacyVtk(text) {
   return buildSurface(points, cells, cellTypes, pointArrays, cellArrays);
 }
 
+const VTK_TYPES = {
+  Int8: { bytes: 1, read: (view, offset, little) => view.getInt8(offset, little) },
+  UInt8: { bytes: 1, read: (view, offset, little) => view.getUint8(offset, little) },
+  Int16: { bytes: 2, read: (view, offset, little) => view.getInt16(offset, little) },
+  UInt16: { bytes: 2, read: (view, offset, little) => view.getUint16(offset, little) },
+  Int32: { bytes: 4, read: (view, offset, little) => view.getInt32(offset, little) },
+  UInt32: { bytes: 4, read: (view, offset, little) => view.getUint32(offset, little) },
+  Float32: { bytes: 4, read: (view, offset, little) => view.getFloat32(offset, little) },
+  Float64: { bytes: 8, read: (view, offset, little) => view.getFloat64(offset, little) },
+};
+
+function decodeBase64(value) {
+  const clean = value.replace(/\s+/g, '');
+  const raw = atob(clean);
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
 function parseVtu(text) {
   if (!/<VTKFile[^>]+type=["']UnstructuredGrid["']/i.test(text)) throw new Error('VTU is not an UnstructuredGrid file');
-  if (!/format=["']ascii["']/i.test(text)) throw new Error('Only ASCII VTU is supported by the browser adapter');
   const xml = new DOMParser().parseFromString(text, 'application/xml');
+  const root = xml.documentElement;
+  const byteOrder = (root.getAttribute('byte_order') || 'LittleEndian').toLowerCase() === 'littleendian';
+  const headerType = root.getAttribute('header_type') || 'UInt32';
+  if (headerType !== 'UInt32') throw new Error(`VTU header_type ${headerType} is not supported by the browser adapter`);
+  if (root.getAttribute('compressor')) throw new Error('Compressed VTU is not supported by the browser adapter');
+  let appended = null;
+  const appendedElement = root.querySelector('AppendedData');
+  if (appendedElement) {
+    if ((appendedElement.getAttribute('encoding') || 'base64').toLowerCase() !== 'base64') throw new Error('Raw appended VTU is not supported by the browser adapter');
+    appended = decodeBase64((appendedElement.textContent || '').replace(/^_/, ''));
+  }
   const parseArray = (element) => {
-    const values = (element.textContent || '').trim().split(/\s+/).filter(Boolean).map(Number);
+    const type = VTK_TYPES[element.getAttribute('type') || 'Float32'];
+    if (!type) throw new Error(`VTU data type ${element.getAttribute('type')} is not supported`);
+    const format = (element.getAttribute('format') || 'ascii').toLowerCase();
+    let values;
+    if (format === 'ascii') {
+      values = (element.textContent || '').trim().split(/\s+/).filter(Boolean).map(Number);
+    } else {
+      let bytes;
+      if (format === 'binary') bytes = decodeBase64(element.textContent || '');
+      else if (format === 'appended') {
+        if (!appended) throw new Error('VTU appended DataArray has no AppendedData block');
+        const offset = Number(element.getAttribute('offset'));
+        if (!Number.isInteger(offset) || offset < 0 || offset + 4 > appended.length) throw new Error('Invalid VTU appended offset');
+        const length = new DataView(appended.buffer, appended.byteOffset + offset, 4).getUint32(0, byteOrder);
+        bytes = appended.subarray(offset + 4, offset + 4 + length);
+      } else throw new Error(`VTU DataArray format ${format} is not supported`);
+      if (bytes.length < 4) throw new Error('VTU binary DataArray is missing its length prefix');
+      const length = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, byteOrder);
+      const payload = bytes.subarray(4, 4 + length);
+      const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+      values = [];
+      for (let offset = 0; offset + type.bytes <= payload.byteLength; offset += type.bytes) values.push(type.read(view, offset, byteOrder));
+    }
     const components = Number(element.getAttribute('NumberOfComponents') || 1);
     return { values, components, count: values.length / components };
   };

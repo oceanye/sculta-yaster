@@ -35,9 +35,10 @@ npm run build
 
 The current implementation provides a 3D surface view of legacy ASCII VTK and
 ASCII VTU unstructured cells, field selection, native time-step slider,
-play/pause, scalar range and probe-history summary. Binary VTK and appended or
-base64 VTU are rejected until their decoding path is added. The viewer extracts
-the boundary surface of solid cells for browser rendering. Native VTK/VTU files
-remain the source of truth. Boundary-face clicks report the preserved
+play/pause, scalar range and probe-history summary. ASCII, inline base64 and
+base64-appended uncompressed VTU are accepted. Compressed or raw-appended VTU
+and binary VTK are rejected. The viewer extracts the boundary surface of solid
+cells for browser rendering. Native VTK/VTU files remain the source of truth.
+Boundary-face clicks report the preserved
 `ELEMENT_ID` or `native_id` when present. Clipping, section views, result packet
 metadata and large-mesh performance tests are next acceptance gates.
