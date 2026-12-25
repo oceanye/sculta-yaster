@@ -7,12 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node test/legacy_vtk.mjs"
+    "test": "node test/legacy_vtk.mjs && node test/vtu.mjs"
   },
   "dependencies": {
     "@kitware/vtk.js": "38.3.3"
   },
   "devDependencies": {
+    "linkedom": "^0.18.15",
     "vite": "7.3.1"
   }
 }

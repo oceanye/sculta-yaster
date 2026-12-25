@@ -13,6 +13,41 @@ const CELL_FACES = {
   14: (ids) => [[ids[0], ids[3], ids[2], ids[1]], [ids[0], ids[1], ids[4]], [ids[1], ids[2], ids[4]], [ids[2], ids[3], ids[4]], [ids[3], ids[0], ids[4]]],
 };
 
+function buildSurface(points, cells, cellTypes, pointArrays, cellArrays) {
+  if (!points.length || !cells.length || cellTypes.length !== cells.length) throw new Error('VTK mesh sections are incomplete');
+  const faces = [];
+  const faceMap = new Map();
+  cells.forEach((ids, cellIndex) => {
+    const makeFaces = CELL_FACES[cellTypes[cellIndex]];
+    if (!makeFaces) return;
+    for (const face of makeFaces(ids)) {
+      const key = [...face].sort((a, b) => a - b).join(',');
+      const old = faceMap.get(key);
+      if (old) old.count += 1;
+      else { const entry = { face, cellIndex, count: 1 }; faceMap.set(key, entry); faces.push(entry); }
+    }
+  });
+  const surface = faces.filter((face) => face.count === 1 || face.face.length < 4 || cells[face.cellIndex].length <= 4);
+  const vtk = vtkPolyData.newInstance();
+  const vtkPointsArray = vtkPoints.newInstance({ numberOfComponents: 3 });
+  vtkPointsArray.setData(new Float32Array(points), 3);
+  vtk.setPoints(vtkPointsArray);
+  const polys = vtkCellArray.newInstance();
+  surface.forEach((face) => polys.insertNextCell(face.face));
+  vtk.setPolys(polys);
+  for (const [name, meta] of pointArrays) vtk.getPointData().addArray(vtkDataArray.newInstance({ name, numberOfComponents: meta.components, values: new Float32Array(meta.values) }));
+  for (const [name, meta] of cellArrays) {
+    if (meta.count !== cells.length) continue;
+    const values = new Float32Array(surface.length * meta.components);
+    surface.forEach((face, outputIndex) => {
+      const sourceOffset = face.cellIndex * meta.components;
+      values.set(meta.values.slice(sourceOffset, sourceOffset + meta.components), outputIndex * meta.components);
+    });
+    vtk.getCellData().addArray(vtkDataArray.newInstance({ name, numberOfComponents: meta.components, values }));
+  }
+  return vtk;
+}
+
 function parseLegacyVtk(text) {
   if (!/\bASCII\b/i.test(text)) throw new Error('Only ASCII legacy VTK is supported by the browser adapter');
   const tokens = text.match(/\S+/g) || [];
@@ -79,40 +114,46 @@ function parseLegacyVtk(text) {
       index -= 1; readAttribute(active.location, active.count);
     }
   }
-  if (!points.length || !cells.length || cellTypes.length !== cells.length) throw new Error('Legacy VTK mesh sections are incomplete');
-
-  const faces = [];
-  const faceSourceCells = [];
-  const faceMap = new Map();
-  cells.forEach((ids, cellIndex) => {
-    const makeFaces = CELL_FACES[cellTypes[cellIndex]];
-    if (!makeFaces) return;
-    for (const face of makeFaces(ids)) {
-      const key = [...face].sort((a, b) => a - b).join(',');
-      const old = faceMap.get(key);
-      if (old) old.count += 1;
-      else { const entry = { face, cellIndex, count: 1 }; faceMap.set(key, entry); faces.push(entry); }
-    }
-  });
-  const surface = faces.filter((face) => face.count === 1 || face.face.length < 4 || cells[face.cellIndex].length <= 4);
-  const vtk = vtkPolyData.newInstance();
-  const vtkPointsArray = vtkPoints.newInstance({ numberOfComponents: 3 });
-  vtkPointsArray.setData(new Float32Array(points), 3);
-  vtk.setPoints(vtkPointsArray);
-  const polys = vtkCellArray.newInstance();
-  surface.forEach((face) => polys.insertNextCell(face.face));
-  vtk.setPolys(polys);
-  for (const [name, meta] of pointArrays) vtk.getPointData().addArray(vtkDataArray.newInstance({ name, numberOfComponents: meta.components, values: new Float32Array(meta.values) }));
-  for (const [name, meta] of cellArrays) {
-    if (meta.count !== cells.length) continue;
-    const values = new Float32Array(surface.length * meta.components);
-    surface.forEach((face, outputIndex) => {
-      const sourceOffset = face.cellIndex * meta.components;
-      values.set(meta.values.slice(sourceOffset, sourceOffset + meta.components), outputIndex * meta.components);
-    });
-    vtk.getCellData().addArray(vtkDataArray.newInstance({ name, numberOfComponents: meta.components, values }));
-  }
-  return vtk;
+  return buildSurface(points, cells, cellTypes, pointArrays, cellArrays);
 }
 
-export { parseLegacyVtk };
+function parseVtu(text) {
+  if (!/<VTKFile[^>]+type=["']UnstructuredGrid["']/i.test(text)) throw new Error('VTU is not an UnstructuredGrid file');
+  if (!/format=["']ascii["']/i.test(text)) throw new Error('Only ASCII VTU is supported by the browser adapter');
+  const xml = new DOMParser().parseFromString(text, 'application/xml');
+  const parseArray = (element) => {
+    const values = (element.textContent || '').trim().split(/\s+/).filter(Boolean).map(Number);
+    const components = Number(element.getAttribute('NumberOfComponents') || 1);
+    return { values, components, count: values.length / components };
+  };
+  const piece = xml.querySelector('UnstructuredGrid > Piece') || xml.querySelector('Piece');
+  if (!piece) throw new Error('VTU Piece is missing');
+  const pointsElement = piece.querySelector('Points > DataArray');
+  const pointsMeta = pointsElement && parseArray(pointsElement);
+  const points = pointsMeta?.values || [];
+  const cellBlock = piece.querySelector('Cells');
+  const connectivity = cellBlock?.querySelector('DataArray[Name="connectivity"]');
+  const offsets = cellBlock?.querySelector('DataArray[Name="offsets"]');
+  const types = cellBlock?.querySelector('DataArray[Name="types"]');
+  if (!connectivity || !offsets || !types) throw new Error('VTU Cells connectivity, offsets or types are missing');
+  const connectivityValues = parseArray(connectivity).values;
+  const offsetsValues = parseArray(offsets).values;
+  const cellTypes = parseArray(types).values;
+  const cells = [];
+  let start = 0;
+  for (const end of offsetsValues) { cells.push(connectivityValues.slice(start, end)); start = end; }
+  const readDataArrays = (selector) => {
+    const result = new Map();
+    const parent = piece.querySelector(selector);
+    if (!parent) return result;
+    for (const element of parent.querySelectorAll(':scope > DataArray')) {
+      const name = element.getAttribute('Name');
+      if (!name) continue;
+      result.set(name, parseArray(element));
+    }
+    return result;
+  };
+  return buildSurface(points, cells, cellTypes, readDataArrays('PointData'), readDataArrays('CellData'));
+}
+
+export { parseLegacyVtk, parseVtu };

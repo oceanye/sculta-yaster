@@ -3,7 +3,7 @@ import vtkActor from '@kitware/vtk.js/Rendering/Core/Actor';
 import vtkColorTransferFunction from '@kitware/vtk.js/Rendering/Core/ColorTransferFunction';
 import vtkFullScreenRenderWindow from '@kitware/vtk.js/Rendering/Misc/FullScreenRenderWindow';
 import vtkMapper from '@kitware/vtk.js/Rendering/Core/Mapper';
-import { parseLegacyVtk } from './legacy_vtk';
+import { parseLegacyVtk, parseVtu } from './legacy_vtk';
 import './style.css';
 
 const dom = {
@@ -89,7 +89,8 @@ async function loadDataSet(url) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${response.status} ${response.statusText} while loading ${url}`);
   if (/\.vtk(?:$|\?)/i.test(url)) return parseLegacyVtk(await response.text());
-  throw new Error('The browser adapter currently accepts legacy ASCII .vtk frames. Convert VTU to legacy VTK or add a server-side converter.');
+  if (/\.vtu(?:$|\?)/i.test(url)) return parseVtu(await response.text());
+  throw new Error('The browser adapter accepts legacy ASCII .vtk and ASCII .vtu frames');
 }
 
 function getRange(array) {

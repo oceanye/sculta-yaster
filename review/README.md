@@ -1,8 +1,8 @@
 # Sculta Yaster Review prototype
 
 This package adds a browser review surface to the Sculta repository for Yaster
-legacy VTK time series. It uses Sculta as the geometry and review shell while
-loading Yaster `Result`/VTK frames with a small ASCII legacy VTK adapter and
+legacy VTK and ASCII VTU time series. It uses Sculta as the geometry and review
+shell while loading Yaster `Result`/VTK frames with a small browser adapter and
 `@kitware/vtk.js`.
 
 ## Bundle contract
@@ -33,10 +33,10 @@ npm run dev -- --host 127.0.0.1
 npm run build
 ```
 
-The current implementation provides a 3D surface view of legacy ASCII VTK
-unstructured cells, field selection, native time-step slider, play/pause,
-scalar range and probe-history summary. It deliberately rejects binary VTK and
-VTU until the adapter is extended, and currently extracts the boundary surface
-of solid cells for browser rendering. Native VTK files remain the source of
-truth. Clipping, section views, native-ID picking, result packet metadata and
-large-mesh performance tests are next acceptance gates.
+The current implementation provides a 3D surface view of legacy ASCII VTK and
+ASCII VTU unstructured cells, field selection, native time-step slider,
+play/pause, scalar range and probe-history summary. Binary VTK and appended or
+base64 VTU are rejected until their decoding path is added. The viewer extracts
+the boundary surface of solid cells for browser rendering. Native VTK/VTU files
+remain the source of truth. Clipping, section views, native-ID picking, result
+packet metadata and large-mesh performance tests are next acceptance gates.
