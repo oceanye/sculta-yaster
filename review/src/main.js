@@ -315,6 +315,28 @@ function updateVolume(dataset) {
   }
 }
 
+function resetReviewCamera() {
+  const renderer = state.render.getRenderer();
+  // vtk.js resolves mapper bounds lazily, so render once before measuring the
+  // visible props. An oblique view keeps long axial models readable instead of
+  // reducing them to a small cross-section when the default view looks down Z.
+  state.render.getRenderWindow().render();
+  renderer.resetCamera();
+  const bounds = renderer.computeVisiblePropBounds?.();
+  if (!bounds || bounds.length !== 6 || bounds[0] >= bounds[1] || bounds[2] >= bounds[3] || bounds[4] >= bounds[5]) return;
+  const center = [
+    0.5 * (bounds[0] + bounds[1]),
+    0.5 * (bounds[2] + bounds[3]),
+    0.5 * (bounds[4] + bounds[5]),
+  ];
+  const extent = Math.max(bounds[1] - bounds[0], bounds[3] - bounds[2], bounds[5] - bounds[4]);
+  const camera = renderer.getActiveCamera();
+  camera.setFocalPoint(...center);
+  camera.setPosition(center[0] + 1.2 * extent, center[1] + 1.2 * extent, center[2] + 1.2 * extent);
+  camera.setViewUp(0, 0, 1);
+  renderer.resetCameraClippingRange();
+}
+
 function updateView(dataset) {
   const mode = dom.viewMode.value;
   state.actor.setVisibility(mode === 'surface');
@@ -324,6 +346,7 @@ function updateView(dataset) {
   if (mode === 'slice') updateSlice(dataset);
   if (mode === 'volume') updateVolume(dataset);
   if (mode === 'surface') dom.sliceLabel.textContent = 'Boundary surface';
+  resetReviewCamera();
 }
 
 function renderFrame(dataset, frame) {
