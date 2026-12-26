@@ -10,7 +10,8 @@
     "test": "node test/legacy_vtk.mjs && node test/vtu.mjs"
   },
   "dependencies": {
-    "@kitware/vtk.js": "38.3.3"
+    "@kitware/vtk.js": "38.3.3",
+    "fflate": "^0.8.2"
   },
   "devDependencies": {
     "linkedom": "^0.18.15",

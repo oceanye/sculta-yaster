@@ -14,6 +14,8 @@ p { margin: 0; color: #9aabbd; }
 label { color: #c8d5e3; font-size: 13px; }
 select, input, button { color: #e7eef8; background: #172535; border: 1px solid #3b5269; border-radius: 5px; padding: 6px 8px; }
 input[type=range] { width: 220px; padding: 0; vertical-align: middle; }
+.controls select, .controls input { max-width: 9rem; }
+.controls .slice-control { min-width: 12rem; }
 button { cursor: pointer; min-width: 64px; }
 button:hover { background: #21405a; }
 .layout { height: calc(100% - 82px); display: grid; grid-template-columns: minmax(650px, 1fr) 360px; gap: 12px; padding: 12px; }
